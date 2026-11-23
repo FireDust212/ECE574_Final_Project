@@ -18,10 +18,20 @@
 #define GAP (2)		// Gap between capacitor plates
 #define TOL (1e-3)	// Tolerance
 
-
 // Function for indexing into the arrays
 int idx(int x, int y, int z) {
 	return ((y * GRID_SIZE * GRID_SIZE) + (x * GRID_SIZE) + z);
+}
+
+// To set a big chunk of data to one value
+void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value) {
+	for (int x = x_start; x<x_end; x++) {
+		for (int y = y_start; y<y_end; y++) {
+			for (int z = z_start; z<z_end; z++ ) {
+				v[idx(x,y,x)] = value;
+			}
+		}
+	}
 }
 
 int main(){
@@ -30,15 +40,48 @@ int main(){
 	int i = 0;
 	float *v, *v_old; // Grid arays
 
-	// Set up the two plates
-	
+	/* ----- Set up the two plates ----- */
+	// Top section of T shaped plate
+	int t_top_x0 = 250-12;
+	int t_top_x1 = t_top_x0 + 24;
+	int t_top_y0 = 250 + 12 + floor(D/2);
+	int t_top_y1 = t_top_y0 + 4;
 
-	// Allocate the grid
+	// Middle section of T shaped plate
+	int t_mid_x0 = 250 - 2;
+	int t_mid_x1 = t_mid_x0 + 4;
+	int t_mid_y0 = t_top_y0 - 25;
+	int t_mid_y1 = t_top_y0;
+
+	// Floor of blue section
+	int u_flor_x0 = t_top_x0;
+	int u_flor_x1 = t_top_x1;
+	int u_flor_y0 = t_top_y0 - 25 - D - 5;
+	int u_flor_y1 = u_flor_y0 + 4;
+	
+	// Blue left wall x
+	int u_l_wall_x0 = u_flor_x0;
+	int u_l_wall_x1 = u_l_wall_x0 + 4;
+	
+	// Blue right wall x
+	int u_r_wall_x0 = u_flor_x1 - 4;
+	int u_r_wall_x1 = u_r_wall_x0 + 4;
+	
+       	// Blue wall y
+	int u_wall_y0 = u_flor_y1 + 1;
+	int u_wall_y1 = u_wall_y0 + 24;
+	
+	// Constant in z direction
+	int z0 = 250 - 9;
+	int z1 = z0 + 19;
+
+	/* ----- Allocate the grid ----- */
 	v = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
 	v_old = malloc(GRID_SIZE * GRID_SIZE * GRID_SIZE * sizeof(float));
 
 	// Initialize the "hot" plate
-	v[idx(150,150,150)] = 1; // TODO	
+	set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
+	set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
 
 	// Allocate the 
 	/* ----- Iterative calculation ----- */
@@ -65,9 +108,12 @@ int main(){
 			}
 		}
 		// Have to reset plate potentials before calculating error
-		// TODO: reset plate potentials
-		v[idx(150,150,150)] = 1; // TODO
-		v[idx(152,150,150)] = 0; // TODO
+		set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
+		set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
+
+		set_chunk(v, u_flor_x0, u_flor_x1, u_flor_y0, u_flor_y1, z0, z1, 0.0f);
+		set_chunk(v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
+		set_chunk(v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
 
 		// Error calc
 		for (int j=0; j<GRID_SIZE*GRID_SIZE*GRID_SIZE; j++) {
@@ -84,11 +130,45 @@ int main(){
 
 	/* ----- Calculating Capacitance ----- */
 	// Electric field
-	// Energy density over full domain
-	// Energy density over capacitor area
-	// Capacitance
+	// We need F2 = |E|^2 -> sum of (x gradient squared + y gradient squared + z gradient squared)
+	float *f2;
+	f2 = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
+	float sum = 0;
 	
+	for (int x = 1; x < GRID_SIZE-1; x++) {
+		for(int y = 1; y<GRID_SIZE-1; y++) {
+			for (int z = 1; z<GRID_SIZE-1; z++) {
+				int x_grad = (v[idx(x+1,y,z)] - v[idx(x-1,y,z)]) / D;
+				int y_grad = (v[idx(x,y+1,z)] - v[idx(x,y-1,z)]) / D;
+				int z_grad = (v[idx(x,y,z+1)] - v[idx(x,y,z-1)]) / D;
+				f2[idx(x,y,z)] = (x_grad * x_grad) + (y_grad * y_grad) + (z_grad * z_grad);
+				sum += f2[idx(x,y,z)];
+			}
+		}
+	}	
+	
+	// Energy density over full domain
+	float W = 0.5f * EPS0 * sum * D * D * D;
+	float Cf = 2 * W;
+	
+	// Energy density over capacitor area
+	// Sum of capacitor area
+	sum = 0;
+	for (int x = 150; x < 350; x++) {
+		for(int y = 150; y<350; y++) {
+			for (int z = 246; z<256; z++) {
+				sum += f2[idx(x,y,z)];
+			}
+		}
+	}	
+	float Wl = 0.5 * EPS0 * sum * D * D * D;
+	float Cl = 2 * Wl;
 
-	printf("Hello World\n");
+	printf("----------\n");
+	printf("Distance: %d\n", GAP);
+	printf(" W: %e\tCf: %e\n", W, Cf);
+	printf("Wl: %e\tCl: %e\n", Wl, Cl);
+	printf("----------\n");
+
 	return 0;
 }
