@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <string.h> // For memcpy
 
 // Defining constants
 #define D (1e-6)	// size of grid gap
@@ -27,34 +28,25 @@ int main(){
 	// Variables
 	float err, max_err = 1;
 	int i = 0;
-	float *v1, *v2, *v, *v_old; // Grid arays
+	float *v, *v_old; // Grid arays
 
 	// Set up the two plates
 	
 
 	// Allocate the grid
-	v1 = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
-	v2 = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
+	v = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
+	v_old = malloc(GRID_SIZE * GRID_SIZE * GRID_SIZE * sizeof(float));
 
 	// Initialize the "hot" plate
-	
+	v[idx(150,150,150)] = 1; // DEBUG	
 
+	// Allocate the 
 	/* ----- Iterative calculation ----- */
 	while (max_err > TOL){
 		i++;
 		max_err = -1;
-		// To make our lives easier (debatably), we are
-		// using v1 and v2 to hold the grid values, but
-		// are updating which one v and v_old point to.
-		// This should cut down on memory copying
-		if (i%2) {
-			v = v1;
-			v_old = v2;
-		}
-		else {
-			v = v2;
-			v_old = v1;
-		}
+		// Store previous voltage values
+		memcpy(v_old, v, GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
 
 		// --- Calculations start here
 		// Average the voltages
@@ -76,6 +68,8 @@ int main(){
 			}
 		}
 		// TODO: reset plate potentials
+		v[idx(150,150,150)] = 1; // DEBUG
+		v[idx(152,150,150)] = 0; // DEBUG
 
 		// DEBUG
 		printf("i: %d,\t max_err: %f\n", i, max_err);
