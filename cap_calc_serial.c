@@ -12,10 +12,10 @@
 #include <string.h> // For memcpy
 
 // Defining constants
-#define D (1e-6)	// size of grid gap
+#define D (1e-6)	// size of grid cells
 #define GRID_SIZE (500)	// grid dimensions
 #define EPS0 (8.85e-12)	// epsilon_0, the permutivity of free space
-#define GAP (2)		// Gap between capacitor plates
+#define GAP (2)		// Air gap between capacitor plates
 #define TOL (1e-3)	// Tolerance
 
 // Function for indexing into the arrays
@@ -25,9 +25,9 @@ int idx(int x, int y, int z) {
 
 // To set a big chunk of data to one value
 void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value) {
-	for (int x = x_start; x<x_end; x++) {
-		for (int y = y_start; y<y_end; y++) {
-			for (int z = z_start; z<z_end; z++ ) {
+	for (int x = x_start; x<=x_end; x++) {
+		for (int y = y_start; y<=y_end; y++) {
+			for (int z = z_start; z<=z_end; z++ ) {
 				v[idx(x,y,x)] = value;
 			}
 		}
@@ -44,7 +44,7 @@ int main(){
 	// Top section of T shaped plate
 	int t_top_x0 = 250-12;
 	int t_top_x1 = t_top_x0 + 24;
-	int t_top_y0 = 250 + 12 + floor(D/2);
+	int t_top_y0 = 250 + 12 + floor(GAP/2);
 	int t_top_y1 = t_top_y0 + 4;
 
 	// Middle section of T shaped plate
@@ -56,7 +56,7 @@ int main(){
 	// Floor of blue section
 	int u_flor_x0 = t_top_x0;
 	int u_flor_x1 = t_top_x1;
-	int u_flor_y0 = t_top_y0 - 25 - D - 5;
+	int u_flor_y0 = t_top_y0 - 25 - GAP - 5;
 	int u_flor_y1 = u_flor_y0 + 4;
 	
 	// Blue left wall x
@@ -121,10 +121,8 @@ int main(){
 			err = fabs(v[j] - v_old[j]);
 			if (err > max_err) {
 				max_err = err;
-				// printf("v: %1.10f\tv_old:%1.10f\n",v[j], v_old[j]); // DEBUG
 			}
 		}
-
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
@@ -134,13 +132,14 @@ int main(){
 	float *f2;
 	f2 = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
 	float sum = 0;
-	
+
+	// We can ignore the edge gradients as they should be 0	
 	for (int x = 1; x < GRID_SIZE-1; x++) {
 		for(int y = 1; y<GRID_SIZE-1; y++) {
 			for (int z = 1; z<GRID_SIZE-1; z++) {
-				int x_grad = (v[idx(x+1,y,z)] - v[idx(x-1,y,z)]) / D;
-				int y_grad = (v[idx(x,y+1,z)] - v[idx(x,y-1,z)]) / D;
-				int z_grad = (v[idx(x,y,z+1)] - v[idx(x,y,z-1)]) / D;
+				int x_grad = (v[idx(x+1,y,z)] - v[idx(x-1,y,z)]) / (2*D);
+				int y_grad = (v[idx(x,y+1,z)] - v[idx(x,y-1,z)]) / (2*D);
+				int z_grad = (v[idx(x,y,z+1)] - v[idx(x,y,z-1)]) / (2*D);
 				f2[idx(x,y,z)] = (x_grad * x_grad) + (y_grad * y_grad) + (z_grad * z_grad);
 				sum += f2[idx(x,y,z)];
 			}
@@ -154,9 +153,9 @@ int main(){
 	// Energy density over capacitor area
 	// Sum of capacitor area
 	sum = 0;
-	for (int x = 150; x < 350; x++) {
-		for(int y = 150; y<350; y++) {
-			for (int z = 246; z<256; z++) {
+	for (int x = 150; x <= 350; x++) {
+		for(int y = 150; y<=350; y++) {
+			for (int z = 246; z<=256; z++) {
 				sum += f2[idx(x,y,z)];
 			}
 		}
