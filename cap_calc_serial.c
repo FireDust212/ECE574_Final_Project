@@ -21,7 +21,7 @@
 
 // Function for indexing into the arrays
 int idx(int x, int y, int z) {
-	return (y * GRID_SIZE * GRID_SIZE) + (x * GRID_SIZE) + z;
+	return ((y * GRID_SIZE * GRID_SIZE) + (x * GRID_SIZE) + z);
 }
 
 int main(){
@@ -38,7 +38,7 @@ int main(){
 	v_old = malloc(GRID_SIZE * GRID_SIZE * GRID_SIZE * sizeof(float));
 
 	// Initialize the "hot" plate
-	v[idx(150,150,150)] = 1; // DEBUG	
+	v[idx(150,150,150)] = 1; // TODO	
 
 	// Allocate the 
 	/* ----- Iterative calculation ----- */
@@ -60,19 +60,26 @@ int main(){
 							v_old[idx(x,y+1,z)] +
 							v_old[idx(x,y,z-1)] +
 							v_old[idx(x,y,z+1)]
-							) / 6;
-					// Calculate error
-					err = fabs(v[idx(x,y,z)] - v_old[idx(x,y,z)]);
-					if (err > max_err) max_err = err;
+							) / 6.0f;
 				}
 			}
 		}
+		// Have to reset plate potentials before calculating error
 		// TODO: reset plate potentials
-		v[idx(150,150,150)] = 1; // DEBUG
-		v[idx(152,150,150)] = 0; // DEBUG
+		v[idx(150,150,150)] = 1; // TODO
+		v[idx(152,150,150)] = 0; // TODO
 
-		// DEBUG
-		printf("i: %d,\t max_err: %f\n", i, max_err);
+		// Error calc
+		for (int j=0; j<GRID_SIZE*GRID_SIZE*GRID_SIZE; j++) {
+			// Calculate error
+			err = fabs(v[j] - v_old[j]);
+			if (err > max_err) {
+				max_err = err;
+				// printf("v: %1.10f\tv_old:%1.10f\n",v[j], v_old[j]); // DEBUG
+			}
+		}
+
+		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
 	/* ----- Calculating Capacitance ----- */
