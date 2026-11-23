@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -O2 -Wall -g -fopenmp
 LFLAGS = -ljpeg -lm -lpapi -fopenmp
 
-all:   cap_calc_serial cap_calc_coarse cap_calc_fine 
+all:   cap_calc_serial cap_calc_omp cap_calc_cuda 
 
 ####
 
@@ -14,24 +14,24 @@ cap_calc_serial.o:	cap_calc_serial.c
 
 ####
 
-cap_calc_coarse:	cap_calc_coarse.o 
-		$(CC) -o cap_calc_coarse cap_calc_coarse.o $(LFLAGS)
+cap_calc_omp:	cap_calc_omp.o 
+		$(CC) -o cap_calc_omp cap_calc_omp.o $(LFLAGS)
 
-cap_calc_coarse.o:	cap_calc_coarse.c
-		$(CC) $(CFLAGS) -c cap_calc_coarse.c
+cap_calc_omp.o:	cap_calc_omp.c
+		$(CC) $(CFLAGS) -c cap_calc_omp.c
 
 ####
 
-cap_calc_fine:	cap_calc_fine.o
-		$(CC) -o cap_calc_fine cap_calc_fine.o $(LFLAGS)
+cap_calc_cuda:	cap_calc_cuda.o
+		$(CC) -o cap_calc_cuda cap_calc_cuda.o $(LFLAGS)
 
-cap_calc_fine.o:	cap_calc_fine.c
-		$(CC) $(CFLAGS) -c cap_calc_fine.c
+cap_calc_cuda.o:	cap_calc_cuda.c
+		$(CC) $(CFLAGS) -c cap_calc_cuda.c
 
 ####
 
 clean:
-	       rm -f *~ *.o cap_calc_coarse cap_calc_fine cap_calc_serial \
+	       rm -f *~ *.o cap_calc_omp cap_calc_cuda cap_calc_serial \
 			out.jpg
 
 
