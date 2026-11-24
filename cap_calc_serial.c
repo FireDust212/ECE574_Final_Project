@@ -13,9 +13,9 @@
 
 // Defining constants
 #define D (1e-6)	// size of grid cells
-#define GRID_SIZE (500)	// grid dimensions
+#define GRID_SIZE 500	// grid dimensions
 #define EPS0 (8.85e-12)	// epsilon_0, the permutivity of free space
-#define GAP (2)		// Air gap between capacitor plates
+#define GAP 2		// Air gap between capacitor plates
 #define TOL (1e-3)	// Tolerance
 
 // Function for indexing into the arrays
@@ -28,7 +28,7 @@ void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_s
 	for (int x = x_start; x<=x_end; x++) {
 		for (int y = y_start; y<=y_end; y++) {
 			for (int z = z_start; z<=z_end; z++ ) {
-				v[idx(x,y,x)] = value;
+				v[idx(x,y,z)] = value;
 			}
 		}
 	}
