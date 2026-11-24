@@ -1,9 +1,9 @@
-/* 
+/*
  * ECE 574 Cluster Computing Final Project
  * Ash Lane, Atticus Foster
  *
  * Code adapted from ECE 563 HW02 code written in MATLAB.
- * 
+ *
 */
 
 #include <stdio.h>
@@ -58,19 +58,19 @@ int main(){
 	int u_flor_x1 = t_top_x1;
 	int u_flor_y0 = t_top_y0 - 25 - GAP - 5;
 	int u_flor_y1 = u_flor_y0 + 4;
-	
+
 	// Blue left wall x
 	int u_l_wall_x0 = u_flor_x0;
 	int u_l_wall_x1 = u_l_wall_x0 + 4;
-	
+
 	// Blue right wall x
 	int u_r_wall_x0 = u_flor_x1 - 4;
 	int u_r_wall_x1 = u_r_wall_x0 + 4;
-	
+
        	// Blue wall y
 	int u_wall_y0 = u_flor_y1 + 1;
 	int u_wall_y1 = u_wall_y0 + 24;
-	
+
 	// Constant in z direction
 	int z0 = 250 - 9;
 	int z1 = z0 + 19;
@@ -83,7 +83,7 @@ int main(){
 	set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
 	set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
 
-	// Allocate the 
+	// Allocate the Hi
 	/* ----- Iterative calculation ----- */
 	while (max_err > TOL){
 		i++;
@@ -133,7 +133,7 @@ int main(){
 	f2 = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
 	float sum = 0;
 
-	// We can ignore the edge gradients as they should be 0	
+	// We can ignore the edge gradients as they should be 0
 	for (int x = 1; x < GRID_SIZE-1; x++) {
 		for(int y = 1; y<GRID_SIZE-1; y++) {
 			for (int z = 1; z<GRID_SIZE-1; z++) {
@@ -144,12 +144,12 @@ int main(){
 				sum += f2[idx(x,y,z)];
 			}
 		}
-	}	
-	
+	}
+
 	// Energy density over full domain
 	float W = 0.5f * EPS0 * sum * D * D * D;
 	float Cf = 2 * W;
-	
+
 	// Energy density over capacitor area
 	// Sum of capacitor area
 	sum = 0;
@@ -159,7 +159,7 @@ int main(){
 				sum += f2[idx(x,y,z)];
 			}
 		}
-	}	
+	}
 	float Wl = 0.5 * EPS0 * sum * D * D * D;
 	float Cl = 2 * Wl;
 
