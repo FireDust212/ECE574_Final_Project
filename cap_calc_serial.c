@@ -12,22 +12,22 @@
 #include <string.h> // For memcpy
 
 // Defining constants
-#define D (1e-6)	// size of grid cells
+#define D 1e-6	// size of grid cells
 #define GRID_SIZE 500	// grid dimensions
-#define EPS0 (8.85e-12)	// epsilon_0, the permutivity of free space
+#define EPS0 8.85e-12	// epsilon_0, the permutivity of free space
 #define GAP 2		// Air gap between capacitor plates
-#define TOL (1e-3)	// Tolerance
+#define TOL 1e-3	// Tolerance
 
 // Function for indexing into the arrays
 int idx(int x, int y, int z) {
-	return ((y * GRID_SIZE * GRID_SIZE) + (x * GRID_SIZE) + z);
+	return ((x * GRID_SIZE * GRID_SIZE) + (y * GRID_SIZE) + z);
 }
 
 // To set a big chunk of data to one value
 void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value) {
 	for (int x = x_start; x<=x_end; x++) {
 		for (int y = y_start; y<=y_end; y++) {
-			for (int z = z_start; z<=z_end; z++ ) {
+			for (int z = z_start; z<=z_end; z++) {
 				v[idx(x,y,z)] = value;
 			}
 		}
