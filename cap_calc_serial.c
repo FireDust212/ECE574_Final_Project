@@ -147,8 +147,8 @@ int main(){
 	}
 
 	// Energy density over full domain
-	float W = 0.5f * EPS0 * sum * D * D * D;
-	float Cf = 2 * W;
+	float Wf = 0.5f * EPS0 * sum * D * D * D;
+	float Cf = 2 * Wf;
 
 	// Energy density over capacitor area
 	// Sum of capacitor area
@@ -165,7 +165,7 @@ int main(){
 
 	printf("----------\n");
 	printf("Distance: %d\n", GAP);
-	printf(" W: %e\tCf: %e\n", W, Cf);
+	printf("Wf: %e\tCf: %e\n", Wf, Cf);
 	printf("Wl: %e\tCl: %e\n", Wl, Cl);
 	printf("----------\n");
 
