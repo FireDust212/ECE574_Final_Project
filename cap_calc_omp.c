@@ -12,6 +12,7 @@
 #include <string.h> // For memcpy
 
 #include <papi.h>
+#include <omp.h>
 
 // Defining constants
 #define D 1e-6	// size of grid cells
@@ -27,6 +28,9 @@ int idx(int x, int y, int z) {
 
 // To set a big chunk of data to one value
 void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value) {
+#pragma omp parallel
+{
+#pragma omp for collapse(3)
 	for (int x = x_start; x<=x_end; x++) {
 		for (int y = y_start; y<=y_end; y++) {
 			for (int z = z_start; z<=z_end; z++) {
@@ -34,6 +38,7 @@ void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_s
 			}
 		}
 	}
+}
 }
 
 int main(){
@@ -106,6 +111,9 @@ int main(){
 
 		// --- Calculations start here
 		// Average the voltages
+#pragma omp parallel
+{
+#pragma omp for collapse(3)
 		for (int x=1; x<GRID_SIZE-1; x++) {
 			for (int y=1; y<GRID_SIZE-1; y++) {
 				for(int z=1; z<GRID_SIZE-1; z++) {
@@ -120,6 +128,7 @@ int main(){
 				}
 			}
 		}
+}
 		// Have to reset plate potentials before calculating error
 		set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
 		set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
@@ -129,6 +138,9 @@ int main(){
 		set_chunk(v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
 
 		// Error calc
+#pragma omp parallel 
+{
+#pragma omp for reduction(max: max_err)
 		for (int j=0; j<GRID_SIZE*GRID_SIZE*GRID_SIZE; j++) {
 			// Calculate error
 			err = fabs(v[j] - v_old[j]);
@@ -136,6 +148,7 @@ int main(){
 				max_err = err;
 			}
 		}
+}
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
@@ -149,6 +162,9 @@ int main(){
 	float sum = 0;
 
 	// We can ignore the edge gradients as they should be 0
+#pragma omp parallel
+{
+#pragma omp for collapse(3) reduction(+: sum)
 	for (int x = 1; x < GRID_SIZE-1; x++) {
 		for(int y = 1; y<GRID_SIZE-1; y++) {
 			for (int z = 1; z<GRID_SIZE-1; z++) {
@@ -160,6 +176,7 @@ int main(){
 			}
 		}
 	}
+}
 
 	// Energy density over full domain
 	float Wf = 0.5f * EPS0 * sum * D * D * D;
@@ -170,6 +187,9 @@ int main(){
 
 	// Sum of capacitor area
 	sum = 0;
+#pragma omp parallel
+{
+#pragma omp for collapse(3) reduction(+: sum)
 	for (int x = 150; x <= 350; x++) {
 		for(int y = 150; y<=350; y++) {
 			for (int z = 246; z<=256; z++) {
@@ -177,6 +197,7 @@ int main(){
 			}
 		}
 	}
+}
 	float Wl = 0.5 * EPS0 * sum * D * D * D;
 	float Cl = 2 * Wl;
 
