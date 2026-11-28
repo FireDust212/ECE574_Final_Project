@@ -11,6 +11,8 @@
 #include <math.h>
 #include <string.h> // For memcpy
 
+#include <papi.h>
+
 // Defining constants
 #define D 1e-6	// size of grid cells
 #define GRID_SIZE 500	// grid dimensions
@@ -35,6 +37,14 @@ void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_s
 }
 
 int main(){
+	// PAPI timing setup
+	PAPI_library_init(PAPI_VER_CURRENT);
+	long long start_time, stop_time,
+	     hot_init, iterative_start,
+	     electric_field, cap_area;
+
+	start_time=PAPI_get_real_usec();
+
 	// Variables
 	float err, max_err = 1;
 	int i = 0;
@@ -80,11 +90,14 @@ int main(){
 	v_old = malloc(GRID_SIZE * GRID_SIZE * GRID_SIZE * sizeof(float));
 
 	// Initialize the "hot" plate
+	hot_init=PAPI_get_real_usec();
+
 	set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
 	set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
 
-	// Allocate the Hi
 	/* ----- Iterative calculation ----- */
+	iterative_start=PAPI_get_real_usec();
+
 	while (max_err > TOL){
 		i++;
 		max_err = -1;
@@ -126,6 +139,8 @@ int main(){
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
+	electric_field=PAPI_get_real_usec();
+
 	/* ----- Calculating Capacitance ----- */
 	// Electric field
 	// We need F2 = |E|^2 -> sum of (x gradient squared + y gradient squared + z gradient squared)
@@ -151,6 +166,8 @@ int main(){
 	float Cf = 2 * Wf;
 
 	// Energy density over capacitor area
+	cap_area=PAPI_get_real_usec();
+
 	// Sum of capacitor area
 	sum = 0;
 	for (int x = 150; x <= 350; x++) {
@@ -163,11 +180,20 @@ int main(){
 	float Wl = 0.5 * EPS0 * sum * D * D * D;
 	float Cl = 2 * Wl;
 
+	stop_time=PAPI_get_real_usec();
+	
 	printf("----------\n");
 	printf("Distance: %d\n", GAP);
 	printf("Wf: %e\tCf: %e\n", Wf, Cf);
 	printf("Wl: %e\tCl: %e\n", Wl, Cl);
-	printf("----------\n");
+	printf("----------\n\n");
+
+	printf("Timing results:\n");
+	printf("Total time:                   \t%lld\n", stop_time-start_time);
+	printf("Time to initialize hot plate: \t%lld\n", iterative_start-hot_init);
+	printf("Iterative voltage calculation:\t%lld\n", electric_field-iterative_start);
+	printf("Electric field calculation:   \t%lld\n", cap_area-electric_field);
+	printf("Capacitance calculation:      \t%lld\n\n", stop_time-cap_area);
 
 	return 0;
 }
