@@ -137,9 +137,9 @@ int main(){
 	for (int x = 1; x < GRID_SIZE-1; x++) {
 		for(int y = 1; y<GRID_SIZE-1; y++) {
 			for (int z = 1; z<GRID_SIZE-1; z++) {
-				int x_grad = (v[idx(x+1,y,z)] - v[idx(x-1,y,z)]) / (2*D);
-				int y_grad = (v[idx(x,y+1,z)] - v[idx(x,y-1,z)]) / (2*D);
-				int z_grad = (v[idx(x,y,z+1)] - v[idx(x,y,z-1)]) / (2*D);
+				float x_grad = (v[idx(x+1,y,z)] - v[idx(x-1,y,z)]) / (2*D);
+				float y_grad = (v[idx(x,y+1,z)] - v[idx(x,y-1,z)]) / (2*D);
+				float z_grad = (v[idx(x,y,z+1)] - v[idx(x,y,z-1)]) / (2*D);
 				f2[idx(x,y,z)] = (x_grad * x_grad) + (y_grad * y_grad) + (z_grad * z_grad);
 				sum += f2[idx(x,y,z)];
 			}
