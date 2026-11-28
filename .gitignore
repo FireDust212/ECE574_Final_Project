@@ -53,3 +53,8 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# our program output files
+cap_calc_cuda
+cap_calc_omp
+cap_calc_serial
