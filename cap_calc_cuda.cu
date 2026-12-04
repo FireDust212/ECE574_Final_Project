@@ -36,20 +36,47 @@ void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_s
 	}
 }
 // to set a big chunk of data to one value, in cuda
-__global__ void cuda_set_chunk(float *v, int x_val, int y_val, int z_val, float value)
+__global__ void cuda_set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value)
 {
 	//get index within CUDA
 	int i = blockIdx.x*blockDim.x+threadIdx.x;
+	int z = i%GRID_SIZE;
+	int y = i%(GRID_SIZE*GRID_SIZE);
+	int x = i%(GRID_SIZE*GRID_SIZE*GRID_SIZE);
+
+	//regular if statement of usualness
+	if
+	(
+		z < z_start ||
+		z > z_end ||
+		y < y_start ||
+		y > y_end ||
+		x < x_start ||
+		x > x_end
+	)
+		return;
+
 	v[i] = value;
 }
 //function to average the voltages on each iteration
 __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 {
-	int i = blockIdx.x*blockDim.x+threadIdx.x;
+        int i = blockIdx.x*blockDim.x+threadIdx.x;
+        int z = i%GRID_SIZE;
+        int y = i%(GRID_SIZE*GRID_SIZE);
+        int x = i%(GRID_SIZE*GRID_SIZE*GRID_SIZE);
 
 	//xsize, ysize, and zsize are all GRID_SIZE, which in this case is 500
 	//skip edges
-        if(i<GRID_SIZE*GRID_SIZE || i>(GRID_SIZE-1)*GRID_SIZE*GRID_SIZE || i%(GRID_SIZE*GRID_SIZE)<3 || i%(GRID_SIZE*GRID_SIZE)>(GRID_SIZE*GRID_SIZE-4))
+        if
+	(
+		z < 1 ||
+		z > GRID_SIZE - 1 ||
+		y < 1 ||
+		y > GRID_SIZE - 1 ||
+		x < 1 ||
+		x > GRID_SIZE - 1
+	)
 		return;
 
 	//perform average calculation
@@ -60,6 +87,10 @@ __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 		cuda_v_old[i+GRID_SIZE] +
 		cuda_v_old[i-GRID_SIZE*GRID_SIZE] +
 		cuda_v_old[i+GRID_SIZE*GRID_SIZE]) / 6.0f;
+}
+__global__ void cuda_error_calc()
+{
+
 }
 int main(){
 	// PAPI timing setup
