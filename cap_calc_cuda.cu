@@ -43,7 +43,7 @@ __global__ void cuda_set_chunk(float *v, int x_val, int y_val, int z_val, float 
 	v[i] = value;
 }
 //function to average the voltages on each iteration
-__global__ void cuda_avg_voltage(float *v, float *v_old)
+__global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 {
 	int i = blockIdx.x*blockDim.x+threadIdx.x;
 
@@ -53,13 +53,13 @@ __global__ void cuda_avg_voltage(float *v, float *v_old)
 		return;
 
 	//perform average calculation
-	v[i] = (
-		v_old[i-1] +
-		v_old[i+1] +
-		v_old[i-GRID_SIZE] +
-		v_old[i+GRID_SIZE] +
-		v_old[i-GRID_SIZE*GRID_SIZE] +
-		v_old[i+GRID_SIZE*GRID_SIZE]) / 6.0f;
+	cuda_v[i] = (
+		cuda_v_old[i-1] +
+		cuda_v_old[i+1] +
+		cuda_v_old[i-GRID_SIZE] +
+		cuda_v_old[i+GRID_SIZE] +
+		cuda_v_old[i-GRID_SIZE*GRID_SIZE] +
+		cuda_v_old[i+GRID_SIZE*GRID_SIZE]) / 6.0f;
 }
 int main(){
 	// PAPI timing setup
@@ -73,7 +73,7 @@ int main(){
 	// Variables
 	float err, max_err = 1;
 	int i = 0;
-	float *v, *v_old; // Grid arays
+	float *v, *v_old, *cuda_v, *cuda_v_old; // Grid arays
 
 	/* ----- Set up the two plates ----- */
 	// Top section of T shaped plate
@@ -111,14 +111,22 @@ int main(){
 	int z1 = z0 + 19;
 
 	/* ----- Allocate the grid ----- */
-	v = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
-	v_old = malloc(GRID_SIZE * GRID_SIZE * GRID_SIZE * sizeof(float));
+	int arraysize = GRID_SIZE*GRID_SIZE*GRID_SIZE;
+	v = (float *)calloc(arraysize, sizeof(float));
+	v_old = (float *)malloc(arraysize*sizeof(float));
 
 	// Initialize the "hot" plate
 	hot_init=PAPI_get_real_usec();
 
 	set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
 	set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
+
+        //CUDA
+        //allocate memory for two different fields
+        cudaMalloc((void **)&cuda_v,arraysize*sizeof(float));
+        cudaMalloc((void **)&cuda_v_old,arraysize*sizeof(float));
+        //copy memory
+        cudaMemcpy(cuda_v,v,arraysize*sizeof(float),cudaMemcpyHostToDevice);
 
 	/* ----- Iterative calculation ----- */
 	iterative_start=PAPI_get_real_usec();
@@ -127,7 +135,10 @@ int main(){
 		i++;
 		max_err = -1;
 		// Store previous voltage values
-		memcpy(v_old, v, GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
+		//memcpy(v_old, v, GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
+
+		//cuda memcpy
+		cudaMemcpy(cuda_v_old,cuda_v,arraysize*sizeof(float),cudaMemcpyDeviceToDevice);
 
 		/* serial
 		// --- Calculations start here
@@ -147,9 +158,8 @@ int main(){
 			}
 		}*/
 
-		//CUDA
-		cudaMalloc((void **)&v,GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
-		cudaMalloc((void **)&v_old,GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
+		//perform CUDA calculation
+		cuda_avg_voltage<<<(arraysize+255)/256,256>>>(cuda_v,cuda_v_old);
 
 		// Have to reset plate potentials before calculating error
 		set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
@@ -160,7 +170,7 @@ int main(){
 		set_chunk(v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
 
 		// Error calc
-		for (int j=0; j<GRID_SIZE*GRID_SIZE*GRID_SIZE; j++) {
+		for (int j=0; j<arraysize; j++) {
 			// Calculate error
 			err = fabs(v[j] - v_old[j]);
 			if (err > max_err) {
@@ -170,13 +180,16 @@ int main(){
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
+	//retrieve voltage averaging data
+	cudaMemcpy(v,cuda_v,arraysize*sizeof(float),cudaMemcpyDeviceToHost);
+
 	electric_field=PAPI_get_real_usec();
 
 	/* ----- Calculating Capacitance ----- */
 	// Electric field
 	// We need F2 = |E|^2 -> sum of (x gradient squared + y gradient squared + z gradient squared)
 	float *f2;
-	f2 = calloc(GRID_SIZE * GRID_SIZE * GRID_SIZE, sizeof(float));
+	f2 = (float *)calloc(arraysize, sizeof(float));
 	float sum = 0;
 
 	// We can ignore the edge gradients as they should be 0
