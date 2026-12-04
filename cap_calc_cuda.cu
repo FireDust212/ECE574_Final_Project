@@ -165,40 +165,29 @@ int main(){
 	while (max_err > TOL){
 		i++;
 		max_err = -1;
+
 		// Store previous voltage values
-		//memcpy(v_old, v, GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
-
-		//cuda memcpy
 		cudaMemcpy(cuda_v_old,cuda_v,arraysize*sizeof(float),cudaMemcpyDeviceToDevice);
-
-		/* serial
-		// --- Calculations start here
-		// Average the voltages
-		for (int x=1; x<GRID_SIZE-1; x++) {
-			for (int y=1; y<GRID_SIZE-1; y++) {
-				for(int z=1; z<GRID_SIZE-1; z++) {
-					v[idx(x,y,z)] = (
-							v_old[idx(x-1,y,z)] +
-							v_old[idx(x+1,y,z)] +
-							v_old[idx(x,y-1,z)] +
-							v_old[idx(x,y+1,z)] +
-							v_old[idx(x,y,z-1)] +
-							v_old[idx(x,y,z+1)]
-							) / 6.0f;
-				}
-			}
-		}*/
 
 		//perform CUDA calculation
 		cuda_avg_voltage<<<(arraysize+255)/256,256>>>(cuda_v,cuda_v_old);
 
-		// Have to reset plate potentials before calculating error
+		/*// Have to reset plate potentials before calculating error
 		set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
 		set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
 
 		set_chunk(v, u_flor_x0, u_flor_x1, u_flor_y0, u_flor_y1, z0, z1, 0.0f);
 		set_chunk(v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
-		set_chunk(v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
+		set_chunk(v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);*/
+
+		//T
+		cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
+                cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
+
+		//U
+                cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_flor_x0, u_flor_x1, u_flor_y0, u_flor_y1, z0, z1, 0.0f);
+                cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
+                cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
 
 		// Error calc
 		for (int j=0; j<arraysize; j++) {
