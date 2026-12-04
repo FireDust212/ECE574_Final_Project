@@ -35,7 +35,32 @@ void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_s
 		}
 	}
 }
+// to set a big chunk of data to one value, in cuda
+__global__ void cuda_set_chunk(float *v, int x_val, int y_val, int z_val, float value)
+{
+	//get index within CUDA
+	int i = blockIdx.x*blockDim.x+threadIdx.x;
+	v[i] = value;
+}
+//function to average the voltages on each iteration
+__global__ void cuda_avg_voltage(float *v, float *v_old)
+{
+	int i = blockIdx.x*blockDim.x+threadIdx.x;
 
+	//xsize, ysize, and zsize are all GRID_SIZE, which in this case is 500
+	//skip edges
+        if(i<GRID_SIZE*GRID_SIZE || i>(GRID_SIZE-1)*GRID_SIZE*GRID_SIZE || i%(GRID_SIZE*GRID_SIZE)<3 || i%(GRID_SIZE*GRID_SIZE)>(GRID_SIZE*GRID_SIZE-4))
+		return;
+
+	//perform average calculation
+	v[i] = (
+		v_old[i-1] +
+		v_old[i+1] +
+		v_old[i-GRID_SIZE] +
+		v_old[i+GRID_SIZE] +
+		v_old[i-GRID_SIZE*GRID_SIZE] +
+		v_old[i+GRID_SIZE*GRID_SIZE]) / 6.0f;
+}
 int main(){
 	// PAPI timing setup
 	PAPI_library_init(PAPI_VER_CURRENT);
@@ -104,6 +129,7 @@ int main(){
 		// Store previous voltage values
 		memcpy(v_old, v, GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
 
+		/* serial
 		// --- Calculations start here
 		// Average the voltages
 		for (int x=1; x<GRID_SIZE-1; x++) {
@@ -119,7 +145,12 @@ int main(){
 							) / 6.0f;
 				}
 			}
-		}
+		}*/
+
+		//CUDA
+		cudaMalloc((void **)&v,GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
+		cudaMalloc((void **)&v_old,GRID_SIZE*GRID_SIZE*GRID_SIZE*sizeof(float));
+
 		// Have to reset plate potentials before calculating error
 		set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
 		set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
@@ -181,7 +212,7 @@ int main(){
 	float Cl = 2 * Wl;
 
 	stop_time=PAPI_get_real_usec();
-	
+
 	printf("----------\n");
 	printf("Distance: %d\n", GAP);
 	printf("Wf: %e\tCf: %e\n", Wf, Cf);
