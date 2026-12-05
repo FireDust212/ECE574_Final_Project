@@ -25,16 +25,6 @@ int idx(int x, int y, int z) {
 	return ((x * GRID_SIZE * GRID_SIZE) + (y * GRID_SIZE) + z);
 }
 
-// To set a big chunk of data to one value
-void set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value) {
-	for (int x = x_start; x<=x_end; x++) {
-		for (int y = y_start; y<=y_end; y++) {
-			for (int z = z_start; z<=z_end; z++) {
-				v[idx(x,y,z)] = value;
-			}
-		}
-	}
-}
 // to set a big chunk of data to one value, in cuda
 __global__ void cuda_set_chunk(float *v, int x_start, int x_end, int y_start, int y_end, int z_start, int z_end, float value)
 {
@@ -88,11 +78,43 @@ __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 		cuda_v_old[i+GRID_SIZE*GRID_SIZE]
 		) / 6.0f;
 }
+
 __global__ void cuda_error_calc(float *cuda_error, float *cuda_v, float *cuda_v_old)
 {
 	int i = blockIdx.x*blockDim.x+threadIdx.x;
 	cuda_error[i] = fabs(cuda_v[i] - cuda_v_old[i]);
 }
+
+//function to calculate the electric field from the voltage gradient
+__global__ void cuda_e_field_calc(float *cuda_v, float *cuda_f2)
+{
+        int i = blockIdx.x*blockDim.x+threadIdx.x;
+        int z = i%GRID_SIZE;
+        int y = (i/GRID_SIZE)%GRID_SIZE;
+        int x = i/(GRID_SIZE*GRID_SIZE);
+
+        //xsize, ysize, and zsize are all GRID_SIZE, which in this case is 500
+        //skip edges
+        if
+        (
+                z < 1 ||
+                z > (GRID_SIZE - 1) ||
+                y < 1 ||
+                y > (GRID_SIZE - 1) ||
+                x < 1 ||
+                x > (GRID_SIZE - 1)
+        )
+                return;
+
+        //perform gradient calculation
+	float x_grad = (cuda_v[i+GRID_SIZE*GRID_SIZE] - cuda_v[i-GRID_SIZE*GRID_SIZE]) / (2*D);
+	float y_grad = (cuda_v[i+GRID_SIZE] - cuda_v[i-GRID_SIZE]) / (2*D);
+	float z_grad = (cuda_v[i+1] - cuda_v[i-1]) / (2*D);
+
+	cuda_f2[((x * GRID_SIZE * GRID_SIZE) + (y * GRID_SIZE) + z)] = (x_grad * x_grad) + (y_grad * y_grad) + (z_grad * z_grad);
+}
+
+
 int main(){
 	// PAPI timing setup
 	PAPI_library_init(PAPI_VER_CURRENT);
@@ -152,8 +174,8 @@ int main(){
         cudaMalloc((void **)&cuda_v,arraysize*sizeof(float));
         cudaMalloc((void **)&cuda_v_old,arraysize*sizeof(float));
         cudaMalloc((void **)&cuda_error,arraysize*sizeof(float));
-        //copy memory
-        cudaMemcpy(cuda_v,v,arraysize*sizeof(float),cudaMemcpyHostToDevice);
+	// Copy memory
+	cudaMemcpy(cuda_v,v,arraysize*sizeof(float),cudaMemcpyHostToDevice);
 	cudaDeviceSynchronize();
 
 	// Initialize the "hot" plate
@@ -209,21 +231,19 @@ int main(){
 	/* ----- Calculating Capacitance ----- */
 	// Electric field
 	// We need F2 = |E|^2 -> sum of (x gradient squared + y gradient squared + z gradient squared)
-	float *f2;
-	f2 = (float *)calloc(arraysize, sizeof(float));
+	float *f2, *cuda_f2;
 	float sum = 0;
 
-	// We can ignore the edge gradients as they should be 0
-	for (int x = 1; x < GRID_SIZE-1; x++) {
-		for(int y = 1; y<GRID_SIZE-1; y++) {
-			for (int z = 1; z<GRID_SIZE-1; z++) {
-				float x_grad = (v[idx(x+1,y,z)] - v[idx(x-1,y,z)]) / (2*D);
-				float y_grad = (v[idx(x,y+1,z)] - v[idx(x,y-1,z)]) / (2*D);
-				float z_grad = (v[idx(x,y,z+1)] - v[idx(x,y,z-1)]) / (2*D);
-				f2[idx(x,y,z)] = (x_grad * x_grad) + (y_grad * y_grad) + (z_grad * z_grad);
-				sum += f2[idx(x,y,z)];
-			}
-		}
+	f2 = (float *)calloc(arraysize, sizeof(float));
+        cudaMalloc((void **)&cuda_f2,arraysize*sizeof(float));
+	
+	// Calculate the f2 array
+	cuda_e_field_calc<<<(arraysize+255)/256,256>>>(cuda_v,cuda_f2);
+	cudaMemcpy(f2,cuda_f2,arraysize*sizeof(float),cudaMemcpyDeviceToHost);
+
+	// Get the sum over all of f2
+	for (int i=0; i < arraysize; i++) {
+		sum += f2[i];
 	}
 
 	// Energy density over full domain
