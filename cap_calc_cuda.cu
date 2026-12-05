@@ -88,13 +88,10 @@ __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 		cuda_v_old[i-GRID_SIZE*GRID_SIZE] +
 		cuda_v_old[i+GRID_SIZE*GRID_SIZE]) / 6.0f;
 }
-__global__ void cuda_error_calc()
+__global__ void cuda_error_calc(float *cuda_error, float *cuda_v, float *cuda_v_old)
 {
 	int i = blockIdx.x*blockDim.x+threadIdx.x;
-	error = v[i] - v_o[i]
-	if (error >0) shared[???] = error
-	reduce
-	return
+	cuda_error[i] = fabs(cuda_v[i] - cuda_v_old[i]);
 }
 int main(){
 	// PAPI timing setup
@@ -106,9 +103,9 @@ int main(){
 	start_time=PAPI_get_real_usec();
 
 	// Variables
-	float err, max_err = 1;
+	float  max_err = 1;
 	int i = 0;
-	float *v, *v_old, *cuda_v, *cuda_v_old; // Grid arays
+	float *v,  *error, *cuda_v, *cuda_v_old, *cuda_error; // Grid arays
 
 	/* ----- Set up the two plates ----- */
 	// Top section of T shaped plate
@@ -148,7 +145,7 @@ int main(){
 	/* ----- Allocate the grid ----- */
 	int arraysize = GRID_SIZE*GRID_SIZE*GRID_SIZE;
 	v = (float *)calloc(arraysize, sizeof(float));
-	v_old = (float *)malloc(arraysize*sizeof(float));
+	error = (float *)malloc(arraysize*sizeof(float));
 
 	// Initialize the "hot" plate
 	hot_init=PAPI_get_real_usec();
@@ -160,6 +157,7 @@ int main(){
         //allocate memory for two different fields
         cudaMalloc((void **)&cuda_v,arraysize*sizeof(float));
         cudaMalloc((void **)&cuda_v_old,arraysize*sizeof(float));
+	cudaMalloc((void **)&cuda_error,arraysize*sizeof(float));
         //copy memory
         cudaMemcpy(cuda_v,v,arraysize*sizeof(float),cudaMemcpyHostToDevice);
 
@@ -193,14 +191,20 @@ int main(){
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
 
+
+                cuda_error_calc<<<(arraysize+255)/256,256>>>(cuda_error, cuda_v, cuda_v_old);
+
+                //pull out error array (probably slow, this is maybe temporary)
+                cudaMemcpy(error,cuda_error,arraysize*sizeof(float),cudaMemcpyDeviceToHost);
+
 		// Error calc
 		for (int j=0; j<arraysize; j++) {
 			// Calculate error
-			err = fabs(v[j] - v_old[j]);
-			if (err > max_err) {
-				max_err = err;
+			if (error[j] > max_err) {
+				max_err = error[j];
 			}
 		}
+
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
