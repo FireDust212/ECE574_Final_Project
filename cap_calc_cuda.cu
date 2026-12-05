@@ -90,7 +90,11 @@ __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 }
 __global__ void cuda_error_calc()
 {
-
+	int i = blockIdx.x*blockDim.x+threadIdx.x;
+	error = v[i] - v_o[i]
+	if (error >0) shared[???] = error
+	reduce
+	return
 }
 int main(){
 	// PAPI timing setup
