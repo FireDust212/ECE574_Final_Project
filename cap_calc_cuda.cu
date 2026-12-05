@@ -166,21 +166,13 @@ int main(){
 
 	while (max_err > TOL){
 		i++;
-		//max_err = -1;
+		max_err = -1;
 
 		// Store previous voltage values
 		cudaMemcpy(cuda_v_old,cuda_v,arraysize*sizeof(float),cudaMemcpyDeviceToDevice);
 
 		//perform CUDA calculation
 		cuda_avg_voltage<<<(arraysize+255)/256,256>>>(cuda_v,cuda_v_old);
-
-		/*// Have to reset plate potentials before calculating error
-		set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
-		set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
-
-		set_chunk(v, u_flor_x0, u_flor_x1, u_flor_y0, u_flor_y1, z0, z1, 0.0f);
-		set_chunk(v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
-		set_chunk(v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);*/
 
 		//T
 		cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
@@ -201,10 +193,9 @@ int main(){
 		for (int j=0; j<arraysize; j++) {
 			// Calculate error
 			if (error[j] > max_err) {
-				//max_err = error[j];
+				max_err = error[j];
 			}
 		}
-		max_err = 2e-3-i*1e-4;
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
