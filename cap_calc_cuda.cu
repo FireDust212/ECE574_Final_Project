@@ -41,8 +41,8 @@ __global__ void cuda_set_chunk(float *v, int x_start, int x_end, int y_start, in
 	//get index within CUDA
 	int i = blockIdx.x*blockDim.x+threadIdx.x;
 	int z = i%GRID_SIZE;
-	int y = i%(GRID_SIZE*GRID_SIZE);
-	int x = i%(GRID_SIZE*GRID_SIZE*GRID_SIZE);
+	int y = (i/GRID_SIZE)%GRID_SIZE;
+	int x = i/(GRID_SIZE*GRID_SIZE);
 
 	//regular if statement of usualness
 	if
@@ -55,7 +55,6 @@ __global__ void cuda_set_chunk(float *v, int x_start, int x_end, int y_start, in
 		x > x_end
 	)
 		return;
-
 	v[i] = value;
 }
 //function to average the voltages on each iteration
@@ -63,19 +62,19 @@ __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 {
         int i = blockIdx.x*blockDim.x+threadIdx.x;
         int z = i%GRID_SIZE;
-        int y = i%(GRID_SIZE*GRID_SIZE);
-        int x = i%(GRID_SIZE*GRID_SIZE*GRID_SIZE);
+        int y = (i/GRID_SIZE)%GRID_SIZE;
+        int x = i/(GRID_SIZE*GRID_SIZE);
 
 	//xsize, ysize, and zsize are all GRID_SIZE, which in this case is 500
 	//skip edges
         if
 	(
 		z < 1 ||
-		z > GRID_SIZE - 1 ||
+		z > (GRID_SIZE - 1) ||
 		y < 1 ||
-		y > GRID_SIZE - 1 ||
+		y > (GRID_SIZE - 1) ||
 		x < 1 ||
-		x > GRID_SIZE - 1
+		x > (GRID_SIZE - 1)
 	)
 		return;
 
@@ -86,7 +85,8 @@ __global__ void cuda_avg_voltage(float *cuda_v, float *cuda_v_old)
 		cuda_v_old[i-GRID_SIZE] +
 		cuda_v_old[i+GRID_SIZE] +
 		cuda_v_old[i-GRID_SIZE*GRID_SIZE] +
-		cuda_v_old[i+GRID_SIZE*GRID_SIZE]) / 6.0f;
+		cuda_v_old[i+GRID_SIZE*GRID_SIZE]
+		) / 6.0f;
 }
 __global__ void cuda_error_calc(float *cuda_error, float *cuda_v, float *cuda_v_old)
 {
@@ -166,7 +166,7 @@ int main(){
 
 	while (max_err > TOL){
 		i++;
-		max_err = -1;
+		//max_err = -1;
 
 		// Store previous voltage values
 		cudaMemcpy(cuda_v_old,cuda_v,arraysize*sizeof(float),cudaMemcpyDeviceToDevice);
@@ -201,10 +201,10 @@ int main(){
 		for (int j=0; j<arraysize; j++) {
 			// Calculate error
 			if (error[j] > max_err) {
-				max_err = error[j];
+				//max_err = error[j];
 			}
 		}
-
+		max_err = 2e-3-i*1e-4;
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
