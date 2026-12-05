@@ -147,19 +147,22 @@ int main(){
 	v = (float *)calloc(arraysize, sizeof(float));
 	error = (float *)malloc(arraysize*sizeof(float));
 
-	// Initialize the "hot" plate
-	hot_init=PAPI_get_real_usec();
-
-	set_chunk(v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
-	set_chunk(v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
-
         //CUDA
         //allocate memory for two different fields
         cudaMalloc((void **)&cuda_v,arraysize*sizeof(float));
         cudaMalloc((void **)&cuda_v_old,arraysize*sizeof(float));
-	cudaMalloc((void **)&cuda_error,arraysize*sizeof(float));
+        cudaMalloc((void **)&cuda_error,arraysize*sizeof(float));
         //copy memory
         cudaMemcpy(cuda_v,v,arraysize*sizeof(float),cudaMemcpyHostToDevice);
+	cudaDeviceSynchronize();
+
+	// Initialize the "hot" plate
+	hot_init=PAPI_get_real_usec();
+
+        //T
+        cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, t_top_x0, t_top_x1, t_top_y0, t_top_y1, z0, z1, 1.0f);
+        cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, t_mid_x0, t_mid_x1, t_mid_y0, t_mid_y1, z0, z1, 1.0f);
+	cudaDeviceSynchronize();
 
 	/* ----- Iterative calculation ----- */
 	iterative_start=PAPI_get_real_usec();
@@ -182,7 +185,6 @@ int main(){
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_flor_x0, u_flor_x1, u_flor_y0, u_flor_y1, z0, z1, 0.0f);
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
-
 
                 cuda_error_calc<<<(arraysize+255)/256,256>>>(cuda_error, cuda_v, cuda_v_old);
 

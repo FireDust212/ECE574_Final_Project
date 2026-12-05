@@ -1,7 +1,7 @@
 NVCC = nvcc
 CC = gcc
 CFLAGS = -O2 -Wall -g -fopenmp
-CUDA_FLAGS = -std=c++14 -use_fast_math -prec-sqrt=false
+CUDA_FLAGS = -std=c++14 -prec-sqrt=false
 LFLAGS = -lm -lpapi -fopenmp
 
 all:   cap_calc_serial cap_calc_omp cap_calc_cuda
