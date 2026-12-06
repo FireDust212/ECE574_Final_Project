@@ -189,8 +189,7 @@ int main(){
 	/* ----- Iterative calculation ----- */
 	iterative_start=PAPI_get_real_usec();
 
-	//while (max_err > TOL){
-	while (i<200){
+	while (max_err > TOL){
 		i++;
 		max_err = -1;
 
@@ -208,7 +207,7 @@ int main(){
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_flor_x0, u_flor_x1, u_flor_y0, u_flor_y1, z0, z1, 0.0f);
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_l_wall_x0, u_l_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
                 cuda_set_chunk<<<(arraysize+255)/256,256>>>(cuda_v, u_r_wall_x0, u_r_wall_x1, u_wall_y0, u_wall_y1, z0, z1, 0.0f);
-/*
+
                 cuda_error_calc<<<(arraysize+255)/256,256>>>(cuda_error, cuda_v, cuda_v_old);
 
                 //pull out error array (probably slow, this is maybe temporary)
@@ -221,7 +220,6 @@ int main(){
 				max_err = error[j];
 			}
 		}
-*/
 		printf("i: %d,\t max_err: %f\n", i, max_err); // DEBUG
 	}
 
