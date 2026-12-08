@@ -33,10 +33,9 @@ cap_calc_cuda:	cap_calc_cuda.cu
 ####
 
 clean:
-	       rm -f *~ *.o cap_calc_omp cap_calc_cuda cap_calc_serial \
-			out.jpg
+	       rm -f *~ *.o cap_calc_omp cap_calc_cuda cap_calc_serial
 
 
 submit:
-	tar -czvf ece_574_final_project_submit.tar.gz Makefile README *.c *.h
+	tar -czvf ece_574_final_project_submit.tar.gz Makefile README *.c *.cu
 
